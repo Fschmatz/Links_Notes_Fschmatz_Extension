@@ -1,16 +1,22 @@
 /* ==========================================================================
    VARIABLES
    ========================================================================== */
-const noteInput = document.getElementById("note-input");
-const tabNameInput = document.getElementById("tab-name-input");
-const saveNoteBtn = document.getElementById("saveNote-btn");
-const saveTabBtn = document.getElementById("saveTab-btn");
 const notesList = document.getElementById("notes-list");
 const tabsList = document.getElementById("tabs-list");
+const archiveList = document.getElementById("archive-list");
 const tabButtons = document.querySelectorAll(".tab-button");
+const addBtn = document.getElementById("add-btn");
 const exportBtn = document.getElementById("export-btn");
 const importBtn = document.getElementById("import-btn");
 const tabContents = document.querySelectorAll(".tab-content");
+const entryModal = document.getElementById("entry-modal");
+const entryTypeToggle = document.getElementById("entry-type-toggle");
+const typeToggleButtons = document.querySelectorAll(".type-toggle-btn");
+const entryModalTitle = document.getElementById("entry-modal-title");
+const entryInput = document.getElementById("entry-input");
+const entryUrlPreview = document.getElementById("entry-url-preview");
+const entryCancel = document.getElementById("entry-cancel");
+const entrySave = document.getElementById("entry-save");
 const confirmModal = document.getElementById("confirm-modal");
 const confirmMessage = document.getElementById("confirm-message");
 const confirmCancel = document.getElementById("confirm-cancel");
@@ -18,11 +24,15 @@ const confirmDelete = document.getElementById("confirm-delete");
 let state = {
   notes: [],
   tabs: [],
+  archive: [],
 };
 
-let editingState = {
-  type: null,
-  index: -1
+let entryModalState = {
+  mode: "add",
+  type: "tab",
+  index: -1,
+  activeTab: null,
+  autoFilledTitle: "",
 };
 
 /* ==========================================================================
@@ -32,15 +42,18 @@ function init() {
   loadData();
   renderNotes();
   renderTabs();
+  renderArchive();
   setupEventListeners();
 }
 
 function loadData() {
   const savedNotes = localStorage.getItem("notes");
   const savedTabs = localStorage.getItem("tabs");
+  const savedArchive = localStorage.getItem("archive");
 
   state.notes = savedNotes ? JSON.parse(savedNotes) : [];
   state.tabs = savedTabs ? JSON.parse(savedTabs) : [];
+  state.archive = savedArchive ? JSON.parse(savedArchive) : [];
 }
 
 /* ==========================================================================
@@ -55,72 +68,183 @@ function getCurrentDate() {
   return `${day}/${month}/${year}`;
 }
 
-function handleTabSwitch(event) {
-  const button = event.currentTarget;
-  const targetTab = button.dataset.tab;
-
-  // Update button states
-  tabButtons.forEach((btn) => btn.classList.remove("active"));
-  button.classList.add("active");
-
-  // Update content visibility
-  tabContents.forEach((content) => {
-    content.classList.remove("active");
+function switchToTab(targetTab) {
+  tabButtons.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === targetTab);
   });
-  document.getElementById(`${targetTab}-content`).classList.add("active");
+
+  tabContents.forEach((content) => {
+    content.classList.toggle("active", content.id === `${targetTab}-content`);
+  });
+
+  window.scrollTo(0, 0);
 }
 
-function handleSaveNote() {
-  const noteText = noteInput.value.trim();
-  if (noteText) {
-    if (editingState.type === "note" && editingState.index > -1) {
-      if (typeof state.notes[editingState.index] === "object") {
-        state.notes[editingState.index].text = noteText;
-      } else {
-        state.notes[editingState.index] = noteText;
-      }
-      editingState = { type: null, index: -1 };
+function handleTabSwitch(event) {
+  switchToTab(event.currentTarget.dataset.tab);
+}
+
+function getActiveChromeTab() {
+  return new Promise((resolve) => {
+    if (typeof chrome !== "undefined" && chrome.tabs) {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        resolve(tabs && tabs[0] ? tabs[0] : null);
+      });
     } else {
-      const noteObj = {
-        text: noteText,
-        date: getCurrentDate(),
-      };
-      state.notes.unshift(noteObj);
+      resolve(null);
     }
-    localStorage.setItem("notes", JSON.stringify(state.notes));
-    noteInput.value = "";
-    renderNotes();
+  });
+}
+
+function applyEntryTypeUI(type) {
+  entryModalState.type = type;
+
+  typeToggleButtons.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.entryType === type);
+  });
+
+  if (type === "tab") {
+    entryInput.placeholder = "Link name...";
+    const tab = entryModalState.activeTab;
+    if (tab) {
+      entryUrlPreview.textContent = tab.url;
+      entryUrlPreview.classList.remove("hidden");
+      if (entryInput.value.trim() === "") {
+        entryInput.value = tab.title || "";
+        entryModalState.autoFilledTitle = entryInput.value;
+      }
+    } else {
+      entryUrlPreview.textContent = "";
+      entryUrlPreview.classList.add("hidden");
+    }
+  } else {
+    entryInput.placeholder = "Note...";
+    entryUrlPreview.textContent = "";
+    entryUrlPreview.classList.add("hidden");
+    if (entryInput.value === entryModalState.autoFilledTitle) {
+      entryInput.value = "";
+    }
+    entryModalState.autoFilledTitle = "";
   }
 }
 
-function handleSaveTab() {
-  const tabName = tabNameInput.value.trim();
+async function openAddModal() {
+  const activeTabBtn = document.querySelector(".tab-button.active");
+  const defaultType =
+    activeTabBtn && activeTabBtn.dataset.tab === "notes" ? "note" : "tab";
 
-  if (editingState.type === "tab" && editingState.index > -1) {
-    if (tabName) {
-      state.tabs[editingState.index].title = tabName;
+  const activeChromeTab = await getActiveChromeTab();
+
+  entryModalState = {
+    mode: "add",
+    type: defaultType,
+    index: -1,
+    activeTab: activeChromeTab,
+    autoFilledTitle: "",
+  };
+
+  entryInput.value = "";
+  entryTypeToggle.classList.remove("hidden");
+  entryModalTitle.classList.add("hidden");
+
+  applyEntryTypeUI(defaultType);
+  entryModal.classList.add("active");
+  entryInput.focus();
+}
+
+function openEditModal(type, index) {
+  entryModalState = {
+    mode: "edit",
+    type,
+    index,
+    activeTab: null,
+    autoFilledTitle: "",
+  };
+
+  entryTypeToggle.classList.add("hidden");
+  entryModalTitle.classList.remove("hidden");
+  entryModalTitle.textContent = type === "tab" ? "Edit Link" : "Edit Note";
+
+  if (type === "tab") {
+    const tab = state.tabs[index];
+    entryInput.value = tab.title;
+    entryInput.placeholder = "Link name...";
+    entryUrlPreview.textContent = tab.url;
+    entryUrlPreview.classList.remove("hidden");
+  } else {
+    const note = state.notes[index];
+    const isObj = typeof note === "object" && note !== null;
+    entryInput.value = isObj ? note.text : note;
+    entryInput.placeholder = "Note...";
+    entryUrlPreview.textContent = "";
+    entryUrlPreview.classList.add("hidden");
+  }
+
+  entryModal.classList.add("active");
+  entryInput.focus();
+}
+
+function closeEntryModal() {
+  entryModal.classList.remove("active");
+  entryInput.value = "";
+  entryModalState.autoFilledTitle = "";
+}
+
+async function handleEntrySave() {
+  const text = entryInput.value.trim();
+
+  if (entryModalState.mode === "edit") {
+    if (!text) {
+      entryInput.focus();
+      return;
     }
-    localStorage.setItem("tabs", JSON.stringify(state.tabs));
-    renderTabs();
-    tabNameInput.value = "";
-    editingState = { type: null, index: -1 };
+
+    if (entryModalState.type === "note") {
+      const idx = entryModalState.index;
+      if (typeof state.notes[idx] === "object" && state.notes[idx] !== null) {
+        state.notes[idx].text = text;
+      } else {
+        state.notes[idx] = text;
+      }
+      localStorage.setItem("notes", JSON.stringify(state.notes));
+      renderNotes();
+    } else if (entryModalState.type === "tab") {
+      state.tabs[entryModalState.index].title = text;
+      localStorage.setItem("tabs", JSON.stringify(state.tabs));
+      renderTabs();
+    }
+
+    closeEntryModal();
     return;
   }
 
-  if (chrome && chrome.tabs) {
-    chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
-      const currentTab = tabs[0];
-      const tabInfo = {
-        url: currentTab.url,
-        title: tabName ? tabName : currentTab.title,
-        date: getCurrentDate(),
-      };
+  if (entryModalState.type === "note") {
+    if (!text) {
+      entryInput.focus();
+      return;
+    }
 
-      state.tabs.unshift(tabInfo);
-      localStorage.setItem("tabs", JSON.stringify(state.tabs));
-      renderTabs();
-      tabNameInput.value = "";
+    state.notes.unshift({
+      text,
+      date: getCurrentDate(),
     });
+    localStorage.setItem("notes", JSON.stringify(state.notes));
+    renderNotes();
+    closeEntryModal();
+    switchToTab("notes");
+  } else {
+    const activeTab = entryModalState.activeTab || (await getActiveChromeTab());
+    if (!activeTab) return;
+
+    state.tabs.unshift({
+      url: activeTab.url,
+      title: text || activeTab.title,
+      date: getCurrentDate(),
+    });
+    localStorage.setItem("tabs", JSON.stringify(state.tabs));
+    renderTabs();
+    closeEntryModal();
+    switchToTab("tabs");
   }
 }
 
@@ -141,8 +265,44 @@ async function handleDelete(event) {
       state.tabs.splice(index, 1);
       localStorage.setItem("tabs", JSON.stringify(state.tabs));
       renderTabs();
+    } else if (type === "archive") {
+      state.archive.splice(index, 1);
+      localStorage.setItem("archive", JSON.stringify(state.archive));
+      renderArchive();
     }
   }
+}
+
+function handleArchive(event) {
+  const button = event.target.closest(".archive-btn");
+  if (!button) return;
+
+  const index = parseInt(button.dataset.index);
+  const [tabToArchive] = state.tabs.splice(index, 1);
+  if (!tabToArchive) return;
+
+  state.archive.unshift(tabToArchive);
+  localStorage.setItem("tabs", JSON.stringify(state.tabs));
+  localStorage.setItem("archive", JSON.stringify(state.archive));
+
+  renderTabs();
+  renderArchive();
+}
+
+function handleUnarchive(event) {
+  const button = event.target.closest(".unarchive-btn");
+  if (!button) return;
+
+  const index = parseInt(button.dataset.index);
+  const [archivedTab] = state.archive.splice(index, 1);
+  if (!archivedTab) return;
+
+  state.tabs.unshift(archivedTab);
+  localStorage.setItem("archive", JSON.stringify(state.archive));
+  localStorage.setItem("tabs", JSON.stringify(state.tabs));
+
+  renderArchive();
+  renderTabs();
 }
 
 function showConfirmModal(message) {
@@ -172,23 +332,23 @@ function showConfirmModal(message) {
 }
 
 function handleEdit(event) {
-  if (event.target.closest(".edit-btn")) {
-    const button = event.target.closest(".edit-btn");
-    const type = button.dataset.type;
-    const index = parseInt(button.dataset.index);
+  const button = event.target.closest(".edit-btn");
+  if (!button) return;
 
-    editingState = { type, index };
+  const type = button.dataset.type;
+  const index = parseInt(button.dataset.index);
+  openEditModal(type, index);
+}
 
-    if (type === "note") {
-      const note = state.notes[index];
-      const isObj = typeof note === "object" && note !== null;
-      noteInput.value = isObj ? note.text : note;
-      noteInput.focus();
-    } else if (type === "tab") {
-      const tab = state.tabs[index];
-      tabNameInput.value = tab.title;
-      tabNameInput.focus();
-    }
+function handleLinkOpen(event) {
+  const link = event.target.closest("a.item-content-tabs");
+  if (!link) return;
+
+  if (event.type === "auxclick" && event.button !== 1) return;
+
+  if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
+    event.preventDefault();
+    chrome.tabs.create({ url: link.href, active: false });
   }
 }
 
@@ -196,6 +356,7 @@ function handleExport() {
   const exportData = {
     notes: state.notes,
     tabs: state.tabs,
+    archive: state.archive,
   };
 
   const jsonString = JSON.stringify(exportData, null, 2);
@@ -247,7 +408,8 @@ function processImportFile(event) {
 
       if (
         !importedData.hasOwnProperty("notes") &&
-        !importedData.hasOwnProperty("tabs")
+        !importedData.hasOwnProperty("tabs") &&
+        !importedData.hasOwnProperty("archive")
       ) {
         alert("Invalid file!.");
         return;
@@ -255,13 +417,16 @@ function processImportFile(event) {
 
       state.notes = importedData.notes || [];
       state.tabs = importedData.tabs || [];
+      state.archive = importedData.archive || [];
 
       localStorage.setItem("notes", JSON.stringify(state.notes));
       localStorage.setItem("tabs", JSON.stringify(state.tabs));
+      localStorage.setItem("archive", JSON.stringify(state.archive));
 
       alert("Data imported successfully!");
       renderNotes();
       renderTabs();
+      renderArchive();
     } catch (error) {
       alert("Error " + error.message);
     }
@@ -274,8 +439,14 @@ function processImportFile(event) {
    RENDER FUNCTIONS
    ========================================================================== */
 
-function renderTabs() {
-  tabsList.innerHTML = state.tabs
+/**
+ * Renders a list of link items with customizable action buttons.
+ * @param {Array<{url: string, title: string, date?: string}>} items
+ * @param {(index: number) => string} buildActionsHtml
+ * @returns {string}
+ */
+function buildLinkListHtml(items, buildActionsHtml) {
+  return items
     .map((tab, index) => {
       const dateHtml = tab.date
         ? `<div class="item-date">${tab.date}</div>`
@@ -290,12 +461,7 @@ function renderTabs() {
                   ${dateHtml}
                 </div>
                 <div class="item-actions">
-                  <button class="edit-btn" data-type="tab" data-index="${index}">
-                     <img src="assets/edit-icon.svg" alt="edit" width="17" height="17">
-                  </button>
-                  <button class="delete-btn" data-type="tab" data-index="${index}">
-                     <img src="assets/delete-icon.svg" alt="delete" width="17" height="17">
-                  </button>
+                  ${buildActionsHtml(index)}
                 </div>
             </div>
         </li>
@@ -304,7 +470,53 @@ function renderTabs() {
     .join("");
 }
 
+function renderTabs() {
+  if (state.tabs.length === 0) {
+    tabsList.innerHTML = '<li class="empty-state">No saved links yet.</li>';
+    return;
+  }
+
+  tabsList.innerHTML = buildLinkListHtml(
+    state.tabs,
+    (index) => `
+      <button class="archive-btn" data-index="${index}" title="Archive">
+         <img src="assets/archive-icon.svg" alt="archive" width="17" height="17">
+      </button>
+      <button class="edit-btn" data-type="tab" data-index="${index}" title="Edit">
+         <img src="assets/edit-icon.svg" alt="edit" width="17" height="17">
+      </button>
+      <button class="delete-btn" data-type="tab" data-index="${index}" title="Delete">
+         <img src="assets/delete-icon.svg" alt="delete" width="17" height="17">
+      </button>
+    `
+  );
+}
+
+function renderArchive() {
+  if (state.archive.length === 0) {
+    archiveList.innerHTML = '<li class="empty-state">No archived links yet.</li>';
+    return;
+  }
+
+  archiveList.innerHTML = buildLinkListHtml(
+    state.archive,
+    (index) => `
+      <button class="unarchive-btn" data-index="${index}" title="Unarchive">
+         <img src="assets/unarchive-icon.svg" alt="unarchive" width="17" height="17">
+      </button>
+      <button class="delete-btn" data-type="archive" data-index="${index}" title="Delete">
+         <img src="assets/delete-icon.svg" alt="delete" width="17" height="17">
+      </button>
+    `
+  );
+}
+
 function renderNotes() {
+  if (state.notes.length === 0) {
+    notesList.innerHTML = '<li class="empty-state">No notes yet.</li>';
+    return;
+  }
+
   notesList.innerHTML = state.notes
     .map((note, index) => {
       const isObj = typeof note === "object" && note !== null;
@@ -344,25 +556,39 @@ function setupEventListeners() {
     button.addEventListener("click", handleTabSwitch);
   });
 
-  // Save Actions
-  saveNoteBtn.addEventListener("click", handleSaveNote);
-  saveTabBtn.addEventListener("click", handleSaveTab);
-
-  // Enter Key
-  noteInput.addEventListener("keypress", (e) => {
-    if (e.key === "Enter") handleSaveNote();
-  });
-  tabNameInput.addEventListener("keypress", (e) => {
-    if (e.key === "Enter") handleSaveTab();
-  });
-
-  // Import/Export
+  // Header Actions
+  addBtn.addEventListener("click", openAddModal);
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", handleImport);
 
-  // Global Clicks (Delegation for Delete)
+  // Entry Modal
+  typeToggleButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyEntryTypeUI(btn.dataset.entryType);
+      entryInput.focus();
+    });
+  });
+  entrySave.addEventListener("click", handleEntrySave);
+  entryCancel.addEventListener("click", closeEntryModal);
+  entryModal.addEventListener("click", (e) => {
+    if (e.target === entryModal) closeEntryModal();
+  });
+  entryInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleEntrySave();
+    } else if (e.key === "Escape") {
+      closeEntryModal();
+    }
+  });
+
+  // Global Clicks (Delegation for Delete, Edit, Archive, Unarchive, Link Open)
   document.addEventListener("click", handleDelete);
   document.addEventListener("click", handleEdit);
+  document.addEventListener("click", handleArchive);
+  document.addEventListener("click", handleUnarchive);
+  document.addEventListener("click", handleLinkOpen);
+  document.addEventListener("auxclick", handleLinkOpen);
 }
 
 // Start

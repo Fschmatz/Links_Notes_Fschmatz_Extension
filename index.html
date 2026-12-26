@@ -11,8 +11,13 @@
   <div class="tabs">
     <div class="tab-buttons-container">
       <button class="tab-button active" data-tab="tabs">
-        <img src="assets/tabs-icon.svg" alt="Tabs Icon" width="16" height="16" class="tab-icon" />
-        Tabs
+        <img src="assets/tabs-icon.svg" alt="Links Icon" width="16" height="16" class="tab-icon" />
+        Links
+      </button>
+
+      <button class="tab-button" data-tab="archive">
+        <img src="assets/archive-icon.svg" alt="Archive Icon" width="16" height="16" class="tab-icon" />
+        Archive
       </button>
 
       <button class="tab-button" data-tab="notes">
@@ -22,6 +27,10 @@
     </div>
 
     <div class="tab-actions">
+      <button id="add-btn" class="add-button" title="Add">
+        <img src="assets/add-icon.svg" alt="add" width="20" height="20" />
+      </button>
+
       <button id="export-btn" class="export-button" title="Export">
         <img src="assets/export-icon.svg" alt="export" width="20" height="20" />
       </button>
@@ -33,30 +42,41 @@
   </div>
 
   <div id="tabs-content" class="tab-content active">
-    <div class="input-section">
-      <input id="tab-name-input" type="text" class="tab-name-input" placeholder="Name..." maxlength="80" />
-      <button id="saveTab-btn" class="save-button">
-        <img src="assets/save-icon.svg" alt="Save" width="18" height="18" />
-        Save
-      </button>
-    </div>
-
     <ul id="tabs-list"></ul>
   </div>
 
-  <div id="notes-content" class="tab-content">
-    <div class="input-section">
-      <input id="note-input" type="text" class="note-input" placeholder="Note..." maxlength="80" />
-      <button id="saveNote-btn" class="save-button">
-        <img src="assets/save-icon.svg" alt="Save" width="18" height="18" />
-        Save
-      </button>
-    </div>
+  <div id="archive-content" class="tab-content">
+    <ul id="archive-list"></ul>
+  </div>
 
+  <div id="notes-content" class="tab-content">
     <ul id="notes-list"></ul>
   </div>
 
-  <!-- MODAL -->
+  <!-- ADD / EDIT MODAL -->
+  <div id="entry-modal" class="modal">
+    <div class="modal-content entry-modal-content">
+      <div id="entry-type-toggle" class="type-toggle">
+        <button type="button" class="type-toggle-btn active" data-entry-type="tab">
+          <img src="assets/tabs-icon.svg" alt="" width="15" height="15" />
+          Link
+        </button>
+        <button type="button" class="type-toggle-btn" data-entry-type="note">
+          <img src="assets/notes-icon.svg" alt="" width="15" height="15" />
+          Note
+        </button>
+      </div>
+      <p id="entry-modal-title" class="entry-modal-title">Edit</p>
+      <textarea id="entry-input" class="entry-input" rows="3" placeholder="Link name..."></textarea>
+      <div id="entry-url-preview" class="entry-url-preview"></div>
+      <div class="modal-buttons">
+        <button id="entry-cancel" type="button" class="modal-button cancel">Cancel</button>
+        <button id="entry-save" type="button" class="modal-button save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM MODAL -->
   <div id="confirm-modal" class="modal">
     <div class="modal-content">
       <p id="confirm-message">Are you sure you want to delete this?</p>
