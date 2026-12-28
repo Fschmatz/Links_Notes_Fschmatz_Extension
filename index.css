@@ -113,6 +113,10 @@ li:not(.empty-state):hover {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
+.link-card {
+  cursor: pointer;
+}
+
 .list-item {
   display: flex;
   justify-content: space-between;
@@ -154,21 +158,49 @@ li:not(.empty-state):hover {
   border: none;
   cursor: pointer;
   transition: 0.2s all;
-  padding: 5px 6px;
-  border-radius: 25px;
-  flex: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.add-button:hover {
-  background: var(--accent-color);
+.add-button {
+  position: relative;
+  overflow: hidden;
 }
 
+.add-button img {
+  position: relative;
+  z-index: 1;
+}
+
+.add-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent-color);
+  border-radius: inherit;
+  transform: scale(0);
+  pointer-events: none;
+}
+
+.add-button.holding::after {
+  transform: scale(1);
+  transition: transform 0.45s linear;
+}
+
+.add-button:hover,
 .export-button:hover,
 .import-button:hover {
   background: #404044;
+}
+
+.add-button.saved {
+  background: var(--accent-color);
 }
 
 /* ITEM ACTIONS */

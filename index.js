@@ -190,6 +190,25 @@ function closeEntryModal() {
   entryModalState.autoFilledTitle = "";
 }
 
+function saveLinkItem(url, title) {
+  state.tabs.unshift({
+    url,
+    title,
+    date: getCurrentDate(),
+  });
+  localStorage.setItem("tabs", JSON.stringify(state.tabs));
+  renderTabs();
+  switchToTab("tabs");
+}
+
+async function quickSaveCurrentTab() {
+  const activeTab = await getActiveChromeTab();
+  if (!activeTab) return false;
+
+  saveLinkItem(activeTab.url, activeTab.title);
+  return true;
+}
+
 async function handleEntrySave() {
   const text = entryInput.value.trim();
 
@@ -236,15 +255,8 @@ async function handleEntrySave() {
     const activeTab = entryModalState.activeTab || (await getActiveChromeTab());
     if (!activeTab) return;
 
-    state.tabs.unshift({
-      url: activeTab.url,
-      title: text || activeTab.title,
-      date: getCurrentDate(),
-    });
-    localStorage.setItem("tabs", JSON.stringify(state.tabs));
-    renderTabs();
+    saveLinkItem(activeTab.url, text || activeTab.title);
     closeEntryModal();
-    switchToTab("tabs");
   }
 }
 
@@ -341,7 +353,10 @@ function handleEdit(event) {
 }
 
 function handleLinkOpen(event) {
-  const link = event.target.closest("a.item-content-tabs");
+  if (event.target.closest(".item-actions")) return;
+
+  const card = event.target.closest("li.link-card");
+  const link = card && card.querySelector("a.item-content-tabs");
   if (!link) return;
 
   if (event.type === "auxclick" && event.button !== 1) return;
@@ -349,6 +364,8 @@ function handleLinkOpen(event) {
   if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
     event.preventDefault();
     chrome.tabs.create({ url: link.href, active: false });
+  } else if (!event.target.closest("a.item-content-tabs")) {
+    window.open(link.href, "_blank");
   }
 }
 
@@ -452,7 +469,7 @@ function buildLinkListHtml(items, buildActionsHtml) {
         ? `<div class="item-date">${tab.date}</div>`
         : "";
       return `
-        <li>
+        <li class="link-card">
             <div class="list-item">
                 <div class="item-content-wrapper">
                   <a class="item-content-tabs" href="${tab.url}" target="_blank">
@@ -550,6 +567,63 @@ function renderNotes() {
    EVENT LISTENERS
    ========================================================================== */
 
+function setupAddButtonListeners() {
+  const HOLD_DURATION_MS = 450;
+  let holdTimer = null;
+  let holdTriggered = false;
+
+  const cancelHold = () => {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    addBtn.classList.remove("holding");
+  };
+
+  addBtn.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+
+    holdTriggered = false;
+    cancelHold();
+    void addBtn.offsetWidth;
+    addBtn.classList.add("holding");
+
+    holdTimer = setTimeout(async () => {
+      holdTimer = null;
+      holdTriggered = true;
+      addBtn.classList.remove("holding");
+
+      document.addEventListener(
+        "pointerup",
+        () => {
+          setTimeout(() => {
+            holdTriggered = false;
+          }, 0);
+        },
+        { once: true }
+      );
+
+      const saved = await quickSaveCurrentTab();
+      if (saved) {
+        addBtn.classList.add("saved");
+        setTimeout(() => addBtn.classList.remove("saved"), 400);
+      }
+    }, HOLD_DURATION_MS);
+  });
+
+  addBtn.addEventListener("pointerup", cancelHold);
+  addBtn.addEventListener("pointerleave", cancelHold);
+  addBtn.addEventListener("pointercancel", cancelHold);
+
+  addBtn.addEventListener("click", () => {
+    if (holdTriggered) {
+      holdTriggered = false;
+      return;
+    }
+    openAddModal();
+  });
+}
+
 function setupEventListeners() {
   // Tabs
   tabButtons.forEach((button) => {
@@ -557,7 +631,7 @@ function setupEventListeners() {
   });
 
   // Header Actions
-  addBtn.addEventListener("click", openAddModal);
+  setupAddButtonListeners();
   exportBtn.addEventListener("click", handleExport);
   importBtn.addEventListener("click", handleImport);
 
@@ -589,6 +663,15 @@ function setupEventListeners() {
   document.addEventListener("click", handleUnarchive);
   document.addEventListener("click", handleLinkOpen);
   document.addEventListener("auxclick", handleLinkOpen);
+  document.addEventListener("mousedown", (event) => {
+    if (
+      event.button === 1 &&
+      !event.target.closest(".item-actions") &&
+      event.target.closest("li.link-card")
+    ) {
+      event.preventDefault();
+    }
+  });
 }
 
 // Start
