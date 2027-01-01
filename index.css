@@ -1,33 +1,60 @@
+/* ==========================================================================
+   VARIABLES
+   ========================================================================== */
 :root {
+  /* Layout */
+  --popup-width: 425px;
+  --popup-min-height: 600px;
+
+  /* Colors */
   --accent-color: #499f49;
-  --current-tab-background: #28282b;
+  --accent-color-hover: #57b357;
   --background: #18181b;
+  --current-tab-background: #28282b;
   --list-item-background: #323234;
-  --list-item-btns-background-hover: #38383a;
+  --list-item-hover-background: #3a3a3c;
+  --header-btn-hover: #404044;
   --text-color: #e0e0e0;
+  --muted-text-color: #707075;
+  --empty-text-color: #888;
+  --archive-hover-color: #c98a2c;
+  --edit-hover-color: #4f73ad;
+  --delete-color: #e04444;
+  --delete-hover-color: #ff5555;
+
+  /* Spacing & Radius */
+  --card-gap: 6px;
+  --card-radius: 8px;
+  --card-padding: 10px 5px 10px 10px;
+  --tab-radius: 8px;
+  --action-radius: 8px;
+  --modal-radius: 12px;
 }
 
+/* ==========================================================================
+   BASE
+   ========================================================================== */
 body {
   font-family: "Arial", "Helvetica", sans-serif;
   margin: 0;
-  width: 450px;
-  min-height: 600px;
+  width: var(--popup-width);
+  min-height: var(--popup-min-height);
   display: flex;
   flex-direction: column;
   background: var(--background);
 }
 
-/* TABS */
-
+/* ==========================================================================
+   TABS HEADER
+   ========================================================================== */
 .tabs {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
-  gap: 0;
+  justify-content: space-between;
   background: var(--background);
   padding: 8px 5px 0 5px;
-  justify-content: space-between;
 }
 
 .tab-buttons-container {
@@ -35,6 +62,39 @@ body {
   gap: 4px;
 }
 
+.tab-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--text-color);
+  text-align: left;
+  position: relative;
+  cursor: pointer;
+  transition: 0.2s all;
+}
+
+.tab-button:hover:not(.active) {
+  background: var(--list-item-background);
+  border-top-left-radius: var(--tab-radius);
+  border-top-right-radius: var(--tab-radius);
+}
+
+.tab-button.active {
+  background: var(--current-tab-background);
+  border-top-left-radius: var(--tab-radius);
+  border-top-right-radius: var(--tab-radius);
+  margin-bottom: 0;
+  z-index: 1;
+  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* ==========================================================================
+   HEADER ACTION BUTTONS
+   ========================================================================== */
 .tab-actions {
   display: flex;
   align-items: center;
@@ -42,130 +102,27 @@ body {
   margin-left: auto;
 }
 
-.tab-button {
-  display: flex;
-  align-items: center;
-  background: none;
-  text-align: left;
-  color: var(--text-color);
-  position: relative;
-  border-radius: 0;
-  border: none;
-  cursor: pointer;
-  transition: 0.2s all;
-  gap: 6px;
-  padding: 8px 11px;
-}
-
-.tab-button:hover:not(.active) {
-  background: var(--list-item-background);
-  color: var(--text-color);
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
-}
-
-.tab-button.active {
-  background: var(--current-tab-background);
-  border-top-left-radius: 8px;
-  border-top-right-radius: 8px;
-  margin-bottom: 0;
-  z-index: 1;
-  box-shadow: 0 -1px 3px rgba(0, 0, 0, 0.1);
-}
-
-.tab-button.active::after {
-  content: none;
-}
-
-.tab-content {
-  display: none;
-  background: var(--current-tab-background);
-  padding: 15px 10px 10px 10px;
-  margin-top: -1px;
-}
-
-.tab-content.active {
-  display: block;
-  flex: 1;
-}
-
-/* LIST */
-
-ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-li {
-  margin-bottom: 10px;
-  background: var(--list-item-background);
-  border-radius: 8px;
-  padding: 10px 5px 10px 10px;
-  font-size: 13px;
-  transition:
-    background 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-li:not(.empty-state):hover {
-  background: #3c3c40;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-
-.link-card {
-  cursor: pointer;
-}
-
-.list-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  position: relative;
-}
-
-.item-content-notes {
-  flex-grow: 1;
-  color: var(--text-color);
-  word-break: break-word;
-}
-
-.item-content-wrapper {
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  padding-right: 5px;
-}
-
-.item-date {
-  font-size: 11px;
-  color: #888;
-  margin-top: 2px;
-}
-
-.item-content-tabs {
-  color: var(--accent-color);
-  text-decoration: none;
-}
-
-/* HEADER ACTION BTNS */
-
 .add-button,
 .export-button,
 .import-button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: 0.2s all;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border-radius: 50%;
-  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: 0.2s all;
+}
+
+.add-button:hover,
+.export-button:hover,
+.import-button:hover {
+  background: var(--header-btn-hover);
 }
 
 .add-button {
@@ -193,29 +150,139 @@ li:not(.empty-state):hover {
   transition: transform 0.45s linear;
 }
 
-.add-button:hover,
-.export-button:hover,
-.import-button:hover {
-  background: #404044;
-}
-
 .add-button.saved {
   background: var(--accent-color);
 }
 
-/* ITEM ACTIONS */
+/* ==========================================================================
+   TAB CONTENT & LIST
+   ========================================================================== */
+.tab-content {
+  display: none;
+  background: var(--current-tab-background);
+  padding: 15px 10px 10px 10px;
+  margin-top: -1px;
+}
 
+.tab-content.active {
+  display: block;
+  flex: 1;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+}
+
+.empty-state {
+  color: var(--empty-text-color);
+  font-size: 13px;
+  text-align: center;
+  padding: 15px 10px;
+  margin: 0;
+  background: none;
+}
+
+/* ==========================================================================
+   CARDS
+   ========================================================================== */
+li {
+  background: var(--list-item-background);
+  border-radius: var(--card-radius);
+  padding: var(--card-padding);
+  font-size: 13px;
+  transition: background 0.15s ease;
+}
+
+li:not(.empty-state):hover {
+  background: var(--list-item-hover-background);
+}
+
+.link-card {
+  cursor: pointer;
+}
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+}
+
+.item-content-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  padding-right: 5px;
+}
+
+.item-content-tabs {
+  color: var(--accent-color);
+  text-decoration: none;
+}
+
+.item-content-notes {
+  flex-grow: 1;
+  color: var(--text-color);
+  word-break: break-word;
+}
+
+.item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.item-date,
+.item-domain {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted-text-color);
+}
+
+.item-date {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.item-meta .item-date {
+  margin-top: 0;
+}
+
+.item-domain {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-date + .item-domain::before {
+  content: "•";
+  margin-right: 6px;
+  opacity: 0.7;
+}
+
+/* ==========================================================================
+   CARD ACTIONS
+   ========================================================================== */
 .item-actions {
   display: flex;
   gap: 3px;
   opacity: 0;
-  transition: opacity 0.2s;
   position: absolute;
   right: 5px;
   background: var(--current-tab-background);
   padding: 5px;
-  border-radius: 8px;
+  border-radius: var(--action-radius);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.2s;
 }
 
 li:hover .item-actions {
@@ -226,17 +293,17 @@ li:hover .item-actions {
 .unarchive-btn,
 .edit-btn,
 .delete-btn {
+  flex: 0;
+  padding: 3px 5px 1px 5px;
   background: none;
   border: none;
+  border-radius: var(--action-radius);
   cursor: pointer;
   transition: 0.2s all;
-  padding: 3px 5px 1px 5px;
-  border-radius: 8px;
-  flex: 0;
 }
 
 .archive-btn:hover {
-  background: #c98a2c;
+  background: var(--archive-hover-color);
 }
 
 .unarchive-btn:hover {
@@ -244,32 +311,21 @@ li:hover .item-actions {
 }
 
 .edit-btn:hover {
-  background: #4f73ad;
+  background: var(--edit-hover-color);
 }
 
 .delete-btn:hover {
-  background: #e04444;
+  background: var(--delete-color);
 }
 
-.empty-state {
-  color: #888;
-  font-size: 13px;
-  text-align: center;
-  padding: 15px 10px;
-  margin: 0;
-  background: none;
-}
-
-/* MODAL */
-
+/* ==========================================================================
+   MODALS (SHARED)
+   ========================================================================== */
 .modal {
   display: none;
   position: fixed;
   z-index: 100;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   background-color: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(2px);
   align-items: center;
@@ -283,7 +339,7 @@ li:hover .item-actions {
 .modal-content {
   background-color: var(--list-item-background);
   padding: 20px;
-  border-radius: 12px;
+  border-radius: var(--modal-radius);
   width: 80%;
   max-width: 300px;
   text-align: center;
@@ -305,13 +361,13 @@ li:hover .item-actions {
 }
 
 .modal-button {
+  flex: 1;
   padding: 8px 20px;
   border-radius: 20px;
   border: none;
   cursor: pointer;
   font-size: 13px;
   transition: 0.2s all;
-  flex: 1;
 }
 
 .modal-button.cancel {
@@ -324,12 +380,12 @@ li:hover .item-actions {
 }
 
 .modal-button.delete {
-  background: #e04444;
+  background: var(--delete-color);
   color: white;
 }
 
 .modal-button.delete:hover {
-  background: #ff5555;
+  background: var(--delete-hover-color);
 }
 
 .modal-button.save {
@@ -338,14 +394,15 @@ li:hover .item-actions {
 }
 
 .modal-button.save:hover {
-  background: #57b357;
+  background: var(--accent-color-hover);
 }
 
-/* ENTRY MODAL */
-
+/* ==========================================================================
+   ENTRY MODAL (ADD / EDIT)
+   ========================================================================== */
 .entry-modal-content {
   width: 85%;
-  max-width: 370px;
+  max-width: 350px;
   text-align: left;
 }
 
@@ -354,7 +411,7 @@ li:hover .item-actions {
   gap: 6px;
   background: var(--background);
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--modal-radius);
   margin-bottom: 12px;
 }
 
@@ -366,7 +423,7 @@ li:hover .item-actions {
   gap: 6px;
   padding: 7px 10px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--action-radius);
   background: none;
   color: #aaa;
   cursor: pointer;
@@ -412,7 +469,7 @@ li:hover .item-actions {
 
 .entry-url-preview {
   font-size: 11px;
-  color: #888;
+  color: var(--empty-text-color);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -421,6 +478,9 @@ li:hover .item-actions {
   padding: 0 2px;
 }
 
+/* ==========================================================================
+   UTILITIES
+   ========================================================================== */
 .hidden {
   display: none !important;
 }

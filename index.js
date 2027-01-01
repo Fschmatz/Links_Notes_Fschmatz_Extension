@@ -352,7 +352,7 @@ function handleEdit(event) {
   openEditModal(type, index);
 }
 
-function handleLinkOpen(event) {
+async function handleLinkOpen(event) {
   if (event.target.closest(".item-actions")) return;
 
   const card = event.target.closest("li.link-card");
@@ -361,9 +361,19 @@ function handleLinkOpen(event) {
 
   if (event.type === "auxclick" && event.button !== 1) return;
 
-  if (typeof chrome !== "undefined" && chrome.tabs && chrome.tabs.create) {
+  const openInBackgroundTab =
+    event.type === "auxclick" || event.ctrlKey || event.metaKey;
+
+  if (typeof chrome !== "undefined" && chrome.tabs) {
     event.preventDefault();
-    chrome.tabs.create({ url: link.href, active: false });
+    if (openInBackgroundTab) {
+      chrome.tabs.create({ url: link.href, active: false });
+    } else {
+      const activeTab = await getActiveChromeTab();
+      if (activeTab) {
+        chrome.tabs.update(activeTab.id, { url: link.href });
+      }
+    }
   } else if (!event.target.closest("a.item-content-tabs")) {
     window.open(link.href, "_blank");
   }
@@ -456,6 +466,17 @@ function processImportFile(event) {
    RENDER FUNCTIONS
    ========================================================================== */
 
+function getBaseDomain(rawUrl) {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.host.replace(/^www\./i, "");
+    return host || parsed.protocol.replace(":", "");
+  } catch {
+    return rawUrl;
+  }
+}
+
 /**
  * Renders a list of link items with customizable action buttons.
  * @param {Array<{url: string, title: string, date?: string}>} items
@@ -466,8 +487,17 @@ function buildLinkListHtml(items, buildActionsHtml) {
   return items
     .map((tab, index) => {
       const dateHtml = tab.date
-        ? `<div class="item-date">${tab.date}</div>`
+        ? `<span class="item-date">${tab.date}</span>`
         : "";
+      const domain = getBaseDomain(tab.url);
+      const domainHtml = domain
+        ? `<span class="item-domain">${domain}</span>`
+        : "";
+      const metaHtml =
+        dateHtml || domainHtml
+          ? `<div class="item-meta">${dateHtml}${domainHtml}</div>`
+          : "";
+
       return `
         <li class="link-card">
             <div class="list-item">
@@ -475,7 +505,7 @@ function buildLinkListHtml(items, buildActionsHtml) {
                   <a class="item-content-tabs" href="${tab.url}" target="_blank">
                       ${tab.title}
                   </a>
-                  ${dateHtml}
+                  ${metaHtml}
                 </div>
                 <div class="item-actions">
                   ${buildActionsHtml(index)}
